@@ -27,12 +27,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt
+      - run: pip install -r site-edouard-fabre/requirements.txt
       - name: Lire la boutique et mettre à jour la section Disponible
-        run: python3 update_boutique.py
+        run: python3 site-edouard-fabre/update_boutique.py
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: docs
+          path: site-edouard-fabre/docs
       - id: deployment
         uses: actions/deploy-pages@v4
