@@ -254,7 +254,103 @@ def prune_images(keep):
             os.remove(os.path.join(IMG_DIR, f))
 
 
+# ---- Diaporama d'ouverture (accueil, version ordinateur) ----------------------
+# La photo actuelle (images/hero.jpg) reste la première. Toute photo déposée dans
+# docs/images/diaporama/ (01.jpg, 02.jpg…) s'ajoute à la suite, dans l'ordre des noms.
+# Sans photo dans ce dossier, l'accueil reste exactement comme avant. Mobile : photo fixe.
+SLIDES_DIR = os.path.join(SITE, "images", "diaporama")
+SLIDES_EXT = (".jpg", ".jpeg", ".webp")
+SLIDES_MAX = 8                 # photos au total, la première comprise
+SLIDES_DELAY = 6000            # durée d'affichage de chaque photo, en millisecondes
+SLIDES_ALT = "Edouard Fabre peignant sur le motif, sur le littoral breton"
+
+SLIDES_JS = """(function(){
+var box=document.querySelector('.slides');if(!box)return;
+if(!window.matchMedia('(min-width:641px)').matches)return;
+var extra=[].slice.call(box.querySelectorAll('img.slide')),all=[box.querySelector('picture')].concat(extra);
+var dots=[].slice.call(box.querySelectorAll('.slides-dot')),btn=box.querySelector('.slides-pause');
+var delay=parseInt(box.getAttribute('data-delay'),10)||6000,cur=0,z=1,timer=null;
+var paused=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function load(i){var e=all[i];if(!e)return;var s=e.getAttribute('data-src');if(s){e.src=s;e.removeAttribute('data-src');}}
+function mark(){dots.forEach(function(d,k){d.setAttribute('aria-current',k===cur?'true':'false');});}
+function show(i){
+if(i===cur)return;cur=i;load(i);load((i+1)%all.length);
+if(i===0){extra.forEach(function(e){e.classList.remove('is-on');});}
+else{var el=all[i];z+=1;el.style.zIndex=z;el.classList.add('is-on');
+setTimeout(function(){if(cur!==i)return;extra.forEach(function(e){if(e!==el)e.classList.remove('is-on');});},1400);}
+mark();}
+function next(){show((cur+1)%all.length);}
+function stop(){if(timer){clearTimeout(timer);timer=null;}}
+function plan(){stop();if(paused||document.hidden)return;timer=setTimeout(function(){next();plan();},delay);}
+function label(){if(btn){btn.textContent=paused?'Lecture':'Pause';btn.setAttribute('aria-label',paused?'Relancer le diaporama':'Mettre le diaporama en pause');}}
+dots.forEach(function(d,k){d.addEventListener('click',function(){show(k);plan();});});
+if(btn)btn.addEventListener('click',function(){paused=!paused;label();plan();});
+box.addEventListener('focusin',stop);box.addEventListener('focusout',plan);
+document.addEventListener('visibilitychange',plan);
+window.addEventListener('load',function(){load(1);});
+label();mark();plan();
+})();"""
+
+
+def slides_markup(block):
+    """HTML de l'ouverture : photo seule, ou diaporama si des photos sont dans images/diaporama."""
+    m = re.search(r"<picture.*?</picture>", block, re.S)
+    if not m:
+        return None
+    base = re.sub(r"<picture[^>]*>", "<picture>", m.group(0), count=1)
+    files = []
+    if os.path.isdir(SLIDES_DIR):
+        files = sorted(f for f in os.listdir(SLIDES_DIR)
+                       if f.lower().endswith(SLIDES_EXT) and not f.startswith("."))[:SLIDES_MAX - 1]
+    if not files:
+        return "\n" + base + "\n"
+    try:
+        from PIL import Image
+    except ImportError:
+        Image = None
+    imgs, dots = [], []
+    total = len(files) + 1
+    for k in range(total):
+        dots.append(f'<button type="button" class="slides-dot" aria-label="Photo {k + 1} sur {total}" '
+                    f'aria-current="{"true" if k == 0 else "false"}"></button>')
+    for f in files:
+        w, h = 2000, 1124
+        if Image:
+            try:
+                with Image.open(os.path.join(SLIDES_DIR, f)) as im:
+                    w, h = im.width, im.height
+            except Exception:
+                pass
+        imgs.append(f'<img class="slide" data-src="images/diaporama/{e(f)}" width="{w}" height="{h}" '
+                    f'alt="{e(SLIDES_ALT)}" decoding="async">')
+        size = os.path.getsize(os.path.join(SLIDES_DIR, f)) // 1024
+        if size > 900:
+            print(f"  ! {f} pèse {size} Ko : visez moins de 600 Ko pour garder un accueil rapide.", file=sys.stderr)
+    return (
+        f'\n<div class="slides" data-delay="{SLIDES_DELAY}" role="group" aria-roledescription="carrousel" '
+        f'aria-label="Photos d\'ouverture">\n{base}\n' + "\n".join(imgs) + "\n"
+        f'<div class="slides-ui"><div class="slides-dots">{"".join(dots)}</div>'
+        f'<button type="button" class="slides-pause label">Pause</button></div>\n'
+        f'<script>{SLIDES_JS}</script>\n</div>\n'
+    )
+
+
+def update_slides():
+    if not os.path.exists(INDEX):
+        return
+    page = open(INDEX, encoding="utf-8").read()
+    m = re.search(r"(<!--DIAPORAMA:DEBUT-->)(.*?)(<!--DIAPORAMA:FIN-->)", page, re.S)
+    if not m:
+        return
+    block = slides_markup(m.group(2))
+    if block is None or block == m.group(2):
+        return
+    open(INDEX, "w", encoding="utf-8").write(page[:m.start(2)] + block + page[m.end(2):])
+    print("Diaporama d'ouverture mis à jour.")
+
+
 def main():
+    update_slides()
     try:
         picked = collect()
     except Exception as err:
