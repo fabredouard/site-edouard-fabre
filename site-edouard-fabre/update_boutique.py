@@ -189,7 +189,7 @@ def card(p, img):
         f'<div class="ph" style="aspect-ratio:{w}/{h}"><img src="{e(src)}" width="{w}" height="{h}" alt="{e(alt)}" loading="lazy" decoding="async"></div>\n'
         f'<h3><a class="card-link" href="{e(p["url"])}" target="_blank" rel="noopener">{e(p["name"])}</a></h3>\n'
         f'{meta}'
-        f'<div class="meta meta--price">{price}<span class="badge badge--available">Disponible</span></div>\n'
+        f'<div class="meta meta--price">{price}</div>\n'
         f'</article>'
     )
 
