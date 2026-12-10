@@ -18,8 +18,8 @@ IMG_DIR = os.path.join(SITE, "images", "boutique")
 
 # ---- Réglages -------------------------------------------------------------
 SHOP = "https://fabreed.sumupstore.com"
-CATEGORIES = ["/catégorie/gouache"]   # ajouter ici d'autres catégories de la boutique
-MAX_CARDS = 8                         # nombre d'œuvres affichées sur l'accueil
+CATEGORIES = ["/catégorie/gouache"]   # catégories toujours lues ; les autres (huile, aquarelle…) sont découvertes seules
+MAX_CARDS = 12                        # nombre d'œuvres affichées sur l'accueil
 IMG_WIDTH = 1000                      # largeur maximale des images, en pixels
 # ---------------------------------------------------------------------------
 
@@ -194,21 +194,40 @@ def card(p, img):
     )
 
 
+def discover_categories():
+    """Catégories publiées par la boutique (plan du site). Liste vide si indisponible."""
+    try:
+        text = fetch_text(SHOP + "/sitemap.categories.xml")
+    except Exception:
+        return []
+    paths = [urllib.parse.unquote(urllib.parse.urlparse(u).path)
+             for u in re.findall(r"<loc>([^<]+)</loc>", text or "")]
+    return [p for p in paths if p.startswith("/cat")]
+
+
 def collect():
-    """Liste des œuvres en stock, les plus récentes d'abord. None si la boutique est injoignable."""
-    listed = []
-    for cat in CATEGORIES:
+    """Liste des œuvres en stock, une catégorie après l'autre à tour de rôle, les plus récentes d'abord.
+    None si la boutique est injoignable."""
+    cats = list(CATEGORIES)
+    for c in discover_categories():
+        if c not in cats:
+            cats.append(c)
+    per_cat, seen = [], set()
+    for cat in cats:
         items = list_category(cat)
-        if items is None:
-            return None
-        listed.extend(items)
-    seen, uniq = set(), []
-    for it in listed:
-        if it[1] not in seen:
-            seen.add(it[1]); uniq.append(it)
-    uniq.sort(key=order_key, reverse=True)
+        if items is None:      # catégorie absente (pas encore créée) : on l'ignore
+            continue
+        items = [it for it in items if it[1] not in seen]
+        seen.update(it[1] for it in items)
+        items.sort(key=order_key, reverse=True)
+        per_cat.append(items)
+    if not per_cat:
+        return None
+    mixed = []
+    for i in range(max(len(x) for x in per_cat)):
+        mixed.extend(x[i] for x in per_cat if i < len(x))
     picked = []
-    for name, url in uniq:
+    for name, url in mixed:
         p = load_product(url)
         if p and p["in_stock"] and p["name"]:
             picked.append(p)
