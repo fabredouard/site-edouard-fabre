@@ -19,7 +19,7 @@ IMG_DIR = os.path.join(SITE, "images", "boutique")
 # ---- Réglages -------------------------------------------------------------
 SHOP = "https://fabreed.sumupstore.com"
 CATEGORIES = ["/catégorie/gouache"]   # catégories toujours lues ; les autres (huile, aquarelle…) sont découvertes seules
-MAX_CARDS = 12                        # nombre d'œuvres affichées sur l'accueil
+MAX_CARDS = 8                         # nombre d'œuvres affichées sur l'accueil (maximum)
 IMG_WIDTH = 1000                      # largeur maximale des images, en pixels
 # ---------------------------------------------------------------------------
 
