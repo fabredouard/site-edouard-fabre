@@ -172,3 +172,7 @@ figure.quote{margin:var(--space-5) 0 0;padding-top:var(--space-5);border-top:1px
 .slides-dot:focus-visible,.slides-pause:focus-visible{outline:1px solid var(--lin-50);outline-offset:2px}
 @media (max-width:640px){.slides>.slide,.slides-ui{display:none}}
 @media (prefers-reduced-motion:reduce){.slides>.slide{transition:none}}
+
+/* vignettes uniformes */
+.grid-avail .card .ph,.grid-works .card .ph{aspect-ratio:7/5 !important;height:auto !important}
+.grid-avail .card .ph img,.grid-works .card .ph img{width:100%;height:100%;object-fit:cover}
