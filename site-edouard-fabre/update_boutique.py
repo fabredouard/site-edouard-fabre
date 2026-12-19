@@ -2,14 +2,15 @@
 """Met à jour la section « Disponible » de docs/index.html d'après la boutique SumUp.
 
 - Lit la liste des œuvres de la boutique (données publiques de chaque page produit).
-- Garde celles qui sont en stock, les plus récentes d'abord (numéro le plus élevé dans le nom).
+- Garde celles qui sont en stock et en tire MAX_CARDS au hasard, toutes catégories confondues
+  (nouveau tirage à chaque passage de l'Action, soit toutes les heures).
 - Télécharge et réduit les images dans docs/images/boutique/.
 - Réécrit le bloc entre <!--BOUTIQUE:DEBUT--> et <!--BOUTIQUE:FIN--> dans docs/index.html.
 
 Si la boutique est injoignable, la page n'est PAS modifiée (le site garde sa dernière version).
 Aucune dépendance obligatoire ; Pillow (facultatif) sert à réduire les images.
 """
-import html, json, os, re, struct, sys, time, urllib.error, urllib.parse, urllib.request
+import html, json, os, random, re, struct, sys, time, urllib.error, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.join(HERE, "docs")
@@ -206,7 +207,7 @@ def discover_categories():
 
 
 def collect():
-    """Liste des œuvres en stock, une catégorie après l'autre à tour de rôle, les plus récentes d'abord.
+    """Liste d'œuvres en stock tirées au hasard parmi toutes les catégories de la boutique.
     None si la boutique est injoignable."""
     cats = list(CATEGORIES)
     for c in discover_categories():
@@ -223,9 +224,8 @@ def collect():
         per_cat.append(items)
     if not per_cat:
         return None
-    mixed = []
-    for i in range(max(len(x) for x in per_cat)):
-        mixed.extend(x[i] for x in per_cat if i < len(x))
+    mixed = [it for items in per_cat for it in items]
+    random.shuffle(mixed)      # tirage au hasard parmi toutes les œuvres de la boutique
     picked = []
     for name, url in mixed:
         p = load_product(url)
